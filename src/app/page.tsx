@@ -1,69 +1,183 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import PitchView from "@/components/PitchView";
+import PlayerTable from "@/components/PlayerTable";
+import {
+  BootstrapResponse,
+  EntryResponse,
+  fetchBootstrap,
+  fetchEntry,
+  parseManagerId,
+} from "@/lib/fpl/api";
+
+type Tab = "squad" | "players";
 
 export default function Home() {
+  const [boot, setBoot] = useState<BootstrapResponse | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
+
+  const [input, setInput] = useState("");
+  const [entry, setEntry] = useState<EntryResponse | null>(null);
+  const [loadingEntry, setLoadingEntry] = useState(false);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("squad");
+
+  useEffect(() => {
+    fetchBootstrap().then(setBoot).catch((e) => setBootError(String(e.message)));
+  }, []);
+
+  const gwName =
+    boot?.events.find((e) => e.id === boot.gameweek)?.name ?? "Gameweek";
+
+  async function connect(e: React.FormEvent) {
+    e.preventDefault();
+    const id = parseManagerId(input);
+    if (!id) {
+      setEntryError("Enter a numeric Manager ID or paste your team URL.");
+      return;
+    }
+    setLoadingEntry(true);
+    setEntryError(null);
+    setEntry(null);
+    try {
+      const data = await fetchEntry(id);
+      setEntry(data);
+      setTab("squad");
+    } catch (err) {
+      setEntryError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingEntry(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:py-12">
+      <header className="mb-8">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-pl-cyan">
+          <span className="inline-block h-2 w-2 rounded-full bg-pl-green" />
+          {boot ? gwName : "Loading…"}
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
+          FPL <span className="text-pl-magenta">Companion</span>
+        </h1>
+        <p className="mt-2 max-w-xl text-sm text-muted">
+          Connect your official Fantasy Premier League team to get AI-assisted
+          squad building, gameweek picks, and a prediction game. We read your
+          real team — you commit changes in the official app.
+        </p>
+      </header>
+
+      {/* Connect form */}
+      <form
+        onSubmit={connect}
+        className="mb-6 rounded-2xl border border-border bg-surface p-4"
+      >
+        <label className="mb-2 block text-sm font-semibold">
+          Connect your team
+        </label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Manager ID (e.g. 1) or paste your FPL team URL"
+            className="flex-1 rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-pl-cyan"
+          />
+          <button
+            type="submit"
+            disabled={loadingEntry}
+            className="rounded-lg bg-pl-magenta px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            {loadingEntry ? "Loading…" : "Connect"}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Find your ID: on fantasy.premierleague.com go to the Points tab — the
+          number in the URL{" "}
+          <code className="text-foreground">/entry/&lt;ID&gt;/</code> is it.
+        </p>
+        {entryError && (
+          <p className="mt-2 text-sm text-pl-magenta">{entryError}</p>
+        )}
+      </form>
+
+      {/* Manager summary */}
+      {entry && (
+        <section className="mb-6">
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <Stat label="Team" value={entry.manager.teamName} />
+            <Stat
+              label="Overall pts"
+              value={entry.manager.overallPoints?.toLocaleString() ?? "—"}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <Stat
+              label="Overall rank"
+              value={entry.manager.overallRank?.toLocaleString() ?? "—"}
+            />
+            <Stat
+              label="Squad value"
+              value={
+                entry.history ? `£${entry.history.squadValue.toFixed(1)}m` : "—"
+              }
+            />
+          </div>
+
+          <div className="mb-4 flex gap-1">
+            {(["squad", "players"] as Tab[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold capitalize ${
+                  tab === t
+                    ? "bg-surface-2 text-foreground"
+                    : "text-muted hover:text-foreground"
+                }`}
+              >
+                {t === "squad" ? "My Squad" : "Player Database"}
+              </button>
+            ))}
+          </div>
+
+          {tab === "squad" &&
+            (entry.squad ? (
+              <PitchView squad={entry.squad} />
+            ) : (
+              <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+                This manager exists but hasn&apos;t set a team for {gwName} yet.
+              </p>
+            ))}
+        </section>
+      )}
+
+      {/* Player database — always available once bootstrap loads */}
+      {boot && (!entry || tab === "players") && (
+        <section>
+          {!entry && (
+            <h2 className="mb-3 text-lg font-semibold">Player Database</h2>
+          )}
+          <PlayerTable players={boot.players} />
+        </section>
+      )}
+
+      {bootError && (
+        <p className="rounded-xl border border-pl-magenta/40 bg-surface p-4 text-sm text-pl-magenta">
+          Couldn&apos;t load FPL data: {bootError}
+        </p>
+      )}
+
+      <footer className="mt-12 border-t border-border pt-4 text-xs text-muted">
+        Unofficial. Data from the public Fantasy Premier League API. Not
+        affiliated with the Premier League.
+      </footer>
+    </main>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-3">
+      <p className="text-[11px] uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-1 truncate text-lg font-semibold">{value}</p>
     </div>
   );
 }
