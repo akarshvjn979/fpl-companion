@@ -88,3 +88,22 @@ export function getEntryPicks(
     2 * MIN,
   );
 }
+
+interface ElementSummary {
+  history: { round: number; total_points: number }[];
+}
+
+/** A player's per-gameweek points history — used to settle predictions for
+ *  any finished gameweek (not just the current one). */
+export async function getElementPointsInGw(
+  elementId: number,
+  gameweek: number,
+): Promise<number> {
+  const data = await fetchJson<ElementSummary>(
+    `/element-summary/${elementId}/`,
+    10 * MIN,
+  );
+  return data.history
+    .filter((h) => h.round === gameweek)
+    .reduce((s, h) => s + h.total_points, 0);
+}

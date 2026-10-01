@@ -32,14 +32,48 @@ and against ToS.
 - API routes: `/api/fpl/bootstrap`, `/api/fpl/entry/[id]`
 - UI: connect-your-team by Manager ID / URL, manager summary, pitch view, player database
 
-### Phase 2 — AI features (NEXT)
-- **Best XV / Best XI** optimizer — respects FPL rules (£100m, max 3/club,
-  2-5-5-3 squad, valid formation). Linear-program style pick maximizing xPts,
-  then a Claude layer to explain choices.
-- **Improve my squad** — read the user's real team, propose transfers within
-  budget + free transfers, show expected point delta.
-- **GW prediction game** — "Which of these 5 scores most in GW_N?" Auto-scored
-  after the GW using real event points.
+### Auth (DONE ✅) — Supabase
+- Email/password + **Sign in with Google** (`src/app/login`, `src/app/auth/`)
+- `profiles` table stores each user's linked FPL manager ID (`supabase/schema.sql`)
+- One-time link → auto-load team on every visit; "Save my team" prompt
+- Graceful when unconfigured: manual Manager-ID entry still works
+- **Setup steps for the user: `AUTH_SETUP.md`** (needs a Supabase project + Google OAuth creds)
+
+### Fantasy Challenge mode (DONE ✅)
+- Separate game/API: `fplchallenge.premierleague.com/api/` (`src/lib/challenge/`)
+- 6-player, all-play game; the weekly **twist** = per-club limit + allowed
+  positions, decoded to plain English (`decodeTwist`)
+- `/challenge` page: current twist card + live countdown, twist-aware
+  **Suggested 6** (`suggestSquad` — greedy preview of the Phase-2 optimizer),
+  player pool, deep-link to the official Challenge game
+- Classic ↔ Challenge switcher (`ModeNav`)
+
+### Fantasy Draft mode (NOT YET — deferred by choice)
+- Draft API verified public: `draft.premierleague.com/api/` — player pool,
+  league details, `element-status` (free agents), `draft/{id}/choices` (draft
+  board). Writes (picks/waivers/trades) login-gated → deep-link.
+
+### Phase 2 — AI features (IN PROGRESS)
+- **Best XV / Best XI optimizer (DONE ✅)** — `src/lib/optimize/squad.ts`,
+  route `/api/optimize`, page `/build`. Cheap-feasible build + hill-climb on an
+  **XI-focused objective** (premiums start, cheap enablers benched). Respects
+  £100m, max 3/club, 2-5-5-3, valid formation. Picks best XI + formation +
+  captain (GK never captained; price tie-break). Projection = ep_next, with
+  points_per_game as a pre-season proxy. Reasoning bullets are rule-based today.
+- **Improve my squad (DONE ✅)** — `src/lib/optimize/transfers.ts`, "Improve"
+  tab in the connected-team view. Proposes same-position upgrades within bank +
+  max-3-per-club, ranked by projected points gain, with a "beats a −4 hit" flag.
+  Selling price approximated by current price (no per-user purchase price).
+- **GW prediction game (DONE ✅)** — `/predict`, `src/lib/predict/questions.ts`.
+  5 curated matchups/GW from live xP; picks lock at deadline and auto-score from
+  real event points. Persists in localStorage (Supabase sync + leaderboards next).
+- **Prediction leaderboards & mini-leagues (DONE ✅)** — private leagues via
+  invite codes, ranked boards (correct picks across settled GWs), account-synced
+  picks, auto-settlement from real per-GW points. Supabase + security-definer
+  SQL. `src/lib/predict/server.ts`, `src/app/predict/actions.ts`,
+  `src/components/Leaderboards.tsx`. Needs Supabase keys to go live.
+- **Optional Claude layer** — enrich the rule-based reasoning with natural
+  language when ANTHROPIC_API_KEY is set.
 
 ### Phase 3 — Social
 - Our own private leagues + invite links / tournament invites (Supabase).

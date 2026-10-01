@@ -17,6 +17,8 @@ export interface NormalPlayer {
   position: Position;
   price: number; // in £m, e.g. 5.5
   totalPoints: number;
+  eventPoints: number; // points scored in the current gameweek
+  pointsPerGame: number;
   form: number;
   selectedByPercent: number;
   status: string;
@@ -45,6 +47,8 @@ export function normalizePlayer(
     position: ELEMENT_TYPE_TO_POSITION[el.element_type],
     price: el.now_cost / 10,
     totalPoints: el.total_points,
+    eventPoints: el.event_points,
+    pointsPerGame: Number(el.points_per_game) || 0,
     form: Number(el.form) || 0,
     selectedByPercent: Number(el.selected_by_percent) || 0,
     status: el.status,
